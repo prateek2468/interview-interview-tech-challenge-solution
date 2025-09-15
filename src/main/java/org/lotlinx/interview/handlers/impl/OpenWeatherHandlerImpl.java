@@ -21,7 +21,7 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
 
   public OpenWeatherHandlerImpl(Vertx vertx) {
     this.vertx = vertx;
-    this.http = new WebClientHelper();
+    this.http = new WebClientHelper(); // parsing of JSON object
   }
 
   String host = "api.openweathermap.org";
@@ -31,48 +31,18 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
   @Override
   public Mono<JsonObject> GetCurrentAirPollution(double LAT, double LONG)
       throws InterruptedException {
-    // JsonObject response = new JsonObject();
-
-    // MultiMap queryParams = MultiMap.caseInsensitiveMultiMap();
-    // queryParams.add("lat", String.valueOf(LAT));
-    // queryParams.add("lon", String.valueOf(LONG));
-    // queryParams.add("appId", appId);
-    // Thread.sleep(GLOBAL_SLEEP_TIME);
-
-    // return Mono.create(
-    // sink -> {
-    // try {
-    // WebClientHelper.sendHttpRequest(
-    // HttpMethod.GET,
-    // host,
-    // url,
-    // response,
-    // MultiMap.caseInsensitiveMultiMap(),
-    // queryParams,
-    // vertx,
-    // ar -> {
-    // if (ar.succeeded()) {
-    // sink.success(ar.result());
-    // } else {
-    // sink.error(ar.cause());
-    // }
-    // });
-    // } catch (InterruptedException e) {
-    // throw new RuntimeException(e);
-    // }
-    // });
 
     MultiMap queryParams = MultiMap.caseInsensitiveMultiMap();
     queryParams.add("lat", String.valueOf(LAT));
     queryParams.add("lon", String.valueOf(LONG));
-    queryParams.add("appid", appId); // <- corrected key
+    queryParams.add("appid", appId);
 
     MultiMap headers = MultiMap.caseInsensitiveMultiMap();
 
     return Mono.create(
         sink -> {
           try {
-            WebClientHelper.sendHttpRequest(
+            http.sendHttpRequest(
                 HttpMethod.GET,
                 host,
                 url,
@@ -101,24 +71,29 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
     long started = System.currentTimeMillis();
 
     if (cities == null) cities = Collections.emptyList();
-    // normalize: trim + distinct (preserve order)
-    List<String> order = new ArrayList<>();
-    for (String c : cities) {
-      if (c == null) continue;
-      String t = c.trim();
-      if (!t.isEmpty() && !order.contains(t)) order.add(t);
-    }
 
+    List<String> order = new ArrayList<>(cities);
+    // for (String c : cities) {
+    // if (c == null)
+    // continue;
+    // String t = c.trim();
+    // if (!t.isEmpty() && !order.contains(t))
+    // order.add(t);
+    // }
+
+    // List of Futures to get data of each individual city
+    // The prder of cities in Array "order" and "futures" is same
     List<Future> futures = new ArrayList<>();
     for (String city : order) futures.add(fetchCityWeather(city));
 
-    Promise<JsonObject> aggregated = Promise.promise();
+    Promise<JsonObject> aggregated = Promise.promise(); // Aggregation operation
     CompositeFuture.join(futures)
         .onComplete(
             done -> {
               JsonArray results = new JsonArray();
               JsonArray errors = new JsonArray();
 
+              // Going through each city in "order" and "futures"
               for (int i = 0; i < order.size(); i++) {
                 String city = order.get(i);
                 Future f = futures.get(i);
@@ -148,8 +123,9 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
 
   // ---- helpers ----
 
+  // On each city first we are fetching the geocode and then the weather
   private Future<JsonObject> fetchCityWeather(String city) {
-    Promise<JsonObject> p = Promise.promise();
+    Promise<JsonObject> p = Promise.promise(); // Aggregation function
     geocode(city)
         .onSuccess(
             coord -> {
@@ -171,7 +147,7 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
     return p.future();
   }
 
-  // Use Vert.x WebClient only for geocoding (endpoint returns JSON array)
+  // Use Vert.x WebClient only for geocoding
   private Future<JsonObject> geocode(String city) {
     Promise<JsonObject> p = Promise.promise();
     WebClient client = WebClient.create(vertx);
@@ -193,6 +169,7 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
                   return;
                 }
                 JsonObject first = arr.getJsonObject(0);
+                log.info("GeoData :- " + first);
                 Double lat = first.getDouble("lat");
                 Double lon = first.getDouble("lon");
                 if (lat == null || lon == null) {
@@ -207,7 +184,7 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
     return p.future();
   }
 
-  // For current weather, re-use your WebClientHelper (JSON object endpoint)
+  // For current weather, re-using the WebClientHelper
   private Future<JsonObject> currentWeather(double lat, double lon) {
     String host = "api.openweathermap.org";
     String url = "/data/2.5/weather";
@@ -238,8 +215,7 @@ public class OpenWeatherHandlerImpl implements openWeatherHandler {
             }
           });
     } catch (InterruptedException ie) {
-      // propagate failure and reset interrupt flag
-      Thread.currentThread().interrupt();
+
       p.fail(ie);
     }
     return p.future();

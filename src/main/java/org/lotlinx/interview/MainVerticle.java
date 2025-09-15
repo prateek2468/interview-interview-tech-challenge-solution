@@ -76,7 +76,7 @@ public class MainVerticle extends AbstractVerticle {
               }
             });
 
-    // NEW: GET /weather/current?cities=Winnipeg,Toronto
+    // GET /weather/current? cities=Winnipeg,Toronto
     router
         .get("/weather/current")
         .handler(
@@ -90,31 +90,33 @@ public class MainVerticle extends AbstractVerticle {
                     .putHeader("content-type", "application/json")
                     .end(
                         new JsonObject()
-                            .put("error", "Provide ?cities=City1,City2 or repeat ?cities param.")
+                            .put("error", "Provide cities=City1,City2 or repeat cities parameter")
                             .encode());
                 return;
               }
               try {
+                log.info("Cities List :-" + cities);
                 openWeatherHandler
                     .GetWeatherForCities(cities)
                     .subscribe(
-                        json ->
+                        result ->
                             routingContext
                                 .response()
                                 .putHeader("content-type", "application/json")
-                                .end(json.encode()),
+                                .end(Json.encodePrettily(result)),
                         err ->
                             routingContext
                                 .response()
                                 .setStatusCode(502)
-                                .putHeader("content-type", "application-json")
+                                .putHeader("content-type", "application/json")
                                 .end(new JsonObject().put("error", err.getMessage()).encode()));
               } catch (InterruptedException e) {
                 routingContext.response().setStatusCode(502).end("Interrupted");
               }
             });
 
-    // NEW: POST /weather/current with JSON array of city names
+    // POST /weather/current with JSON array of city names
+    // Future Feature
 
     router
         .post("/weather/current")
@@ -158,11 +160,11 @@ public class MainVerticle extends AbstractVerticle {
                 openWeatherHandler
                     .GetWeatherForCities(cities)
                     .subscribe(
-                        json ->
+                        result ->
                             routingContext
                                 .response()
                                 .putHeader("content-type", "application/json")
-                                .end(json.encode()),
+                                .end(Json.encodePrettily(result)),
                         err ->
                             routingContext
                                 .response()

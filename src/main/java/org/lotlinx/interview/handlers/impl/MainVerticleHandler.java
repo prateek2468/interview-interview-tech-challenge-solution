@@ -39,11 +39,13 @@ public class MainVerticleHandler {
     return -1.00;
   }
 
-  /** NEW: Parse CSV or repeated ?cities params into a normalized list. */
-  public static List<String> getQueryParamMultiOrCSV(String name, RoutingContext ctx) {
-    Set<String> out = new LinkedHashSet<>();
+  // Parse CSV or repeated cities params into list.
+  public static List<String> getQueryParamMultiOrCSV(String name, RoutingContext context) {
+    Set<String> out = new LinkedHashSet<>(); // Preserve the order of the input list
 
-    var repeated = ctx.queryParam(name); // ?cities=A&cities=B
+    // Takes care of both the case of "?cities= A & cities =B" and "cities = A , B "
+
+    var repeated = context.queryParam(name); // cities=A&cities=B
     if (repeated != null) {
       for (String s : repeated) {
         if (s == null) continue;
@@ -54,7 +56,7 @@ public class MainVerticleHandler {
       }
     }
 
-    String single = ctx.request().getParam(name); // ?cities=A,B
+    String single = context.request().getParam(name); // cities=A,B
     if (single != null) {
       for (String part : single.split(",")) {
         String t = part.trim();
